@@ -19,6 +19,7 @@ export type CliTarget = {
   version: string | null
   channel: AgentCliStatus['channel']
   command: CliCommand | null
+  majorCommand?: CliCommand | null
   latestUrl: string | null
   tagPrefix?: string
   // The adapter's checked release, and the install of it by the package manager proven to own this CLI.
@@ -69,6 +70,10 @@ export function compareCliVersions(a: string, b: string): number | null {
   }
   return semver.valid(a) && semver.valid(b) ? semver.compare(a, b) : null
 }
+
+export function isMajorCliUpgrade(current: string, latest: string): boolean {
+  return Boolean(semver.valid(current) && semver.valid(latest) && semver.major(latest) > semver.major(current))
+}
 export function inside(candidate: string, parent: string, platform: NodeJS.Platform): boolean {
   const paths = platform === 'win32' ? path.win32 : path.posix
   const relative = paths.relative(parent, candidate)
@@ -89,7 +94,7 @@ export async function resolveCliTarget(agent: AgentKind, environment: Environmen
   const managedOnly = Boolean(maintenance?.managedRuntime) && (!check.runtime?.active || check.runtime.active === 'managed-acp')
   const version = managedOnly ? check.version : cliVersion(await host.run({ command: selected, args: ['--version'] }, agent).catch(() => ''))
   const base = { agent, path: selected, version, ...(maintenance?.checkedVersion ? { checkedVersion: maintenance.checkedVersion } : {}) }
-  const target = (channel: CliTarget['channel'], command: CliCommand | null, latestUrl: string | null, tagPrefix?: string): CliTarget => ({ ...base, channel, command, latestUrl, tagPrefix, identity: JSON.stringify({ selected, canonical, channel, command }) })
+  const target = (channel: CliTarget['channel'], command: CliCommand | null, latestUrl: string | null, tagPrefix?: string, majorCommand?: CliCommand | null): CliTarget => ({ ...base, channel, command, ...(majorCommand ? { majorCommand } : {}), latestUrl, tagPrefix, identity: JSON.stringify({ selected, canonical, channel, command, majorCommand }) })
   if (managedOnly || check.requiresStandaloneCli || desktopCli(selected, host.platform) || desktopCli(canonical, host.platform)) return target('desktop', null, null)
   const packageName = maintenance?.packageName
   if (packageName) {
@@ -149,7 +154,7 @@ export async function resolveCliTarget(agent: AgentKind, environment: Environmen
         const entry = line.trimStart()
         return command.test(entry.startsWith(prefix) ? entry.slice(prefix.length).trimStart() : entry)
       })
-      if (advertised) return target('native', { command: selected, args: [...native.args] }, native.latestUrl ?? null, native.tagPrefix)
+      if (advertised) return target('native', { command: selected, args: [...native.args] }, native.latestUrl ?? null, native.tagPrefix, native.majorArgs ? { command: selected, args: [...native.majorArgs] } : null)
     }
   }
   return target('unknown', null, null)

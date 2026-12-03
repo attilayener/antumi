@@ -128,7 +128,7 @@ export interface AgentAdapter {
     // a newer one is still offered, with a way back.
     checkedVersion?: string
     brew?: { name: string; cask: boolean }
-    native?: { roots: Partial<Record<NodeJS.Platform, readonly string[]>>; args: readonly string[]; latestUrl?: string; tagPrefix?: string }
+    native?: { roots: Partial<Record<NodeJS.Platform, readonly string[]>>; args: readonly string[]; majorArgs?: readonly string[]; latestUrl?: string; tagPrefix?: string }
   }
   readonly kind: AgentKind
   // Resolves the active backend for a new stage.

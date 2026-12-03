@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { AGENT_KINDS, AgentCliStatus, initialAgentCliStatus, isAgentKind, type AgentKind, type AgentCliUpgrade, Environment } from '@antumi/protocol'
 import type { SessionInfo } from '@antumi/protocol/node'
 import { agentCliAccess } from './agent-cli-access'
-import { cliCommandText, compareCliVersions, latestCliVersion, resolveCliTarget, type CliTarget } from './agent-cli-target'
+import { cliCommandText, compareCliVersions, isMajorCliUpgrade, latestCliVersion, resolveCliTarget, type CliTarget } from './agent-cli-target'
 import type { SessionHost } from './daemon-client'
 import type { EnvironmentService } from './environment-check'
 import type { TerminalService } from './terminal-service'
@@ -118,11 +118,12 @@ export class AgentCliMaintenance {
         let supported = false
         try { supported = (await this.deps.daemon.request('info', {})).features?.includes('agent-cli-maintenance') ?? false; if (!supported) error ??= 'agent-cli-daemon-outdated' } catch { error ??= 'daemon-unavailable' }
         const comparison = latest && target.version ? compareCliVersions(target.version, latest) : null
+        const upgradeCommand = latest && target.version && isMajorCliUpgrade(target.version, latest) && target.majorCommand ? target.majorCommand : target.command
         return this.update(agent, {
           currentVersion: target.version, latestVersion: latest, path: target.path, channel: target.channel,
           canUpgrade: supported && target.command !== null && target.version !== null,
           availability: comparison !== null ? comparison < 0 ? 'available' : 'current' : target.channel === 'native' || target.channel === 'desktop' ? 'managed' : 'unknown',
-          phase: 'idle', error, checkedAt: this.now(), upgradeCommand: target.command && cliCommandText(target.command),
+          phase: 'idle', error, checkedAt: this.now(), upgradeCommand: upgradeCommand && cliCommandText(upgradeCommand),
           compatibility: compatibility(target, latest)
         })
       } catch (error) {
@@ -178,11 +179,12 @@ export class AgentCliMaintenance {
         return { status, terminal: null }
       }
       if (this.cancelled.has(agent)) throw new Rejection('agent-cli-cancelled')
+      const upgradeCommand = latest && isMajorCliUpgrade(target.version, latest) && target.majorCommand ? target.majorCommand : target.command
       operation.before = target.version
       operation.target = latest
-      operation.command = [target.command.command, ...target.command.args].join(' ')
+      operation.command = cliCommandText(upgradeCommand)
       this.update(agent, { currentVersion: target.version, latestVersion: latest, path: target.path, channel: target.channel })
-      const terminal = await this.deps.terminals.upgradeCli(agent, operation.id, target.command)
+      const terminal = await this.deps.terminals.upgradeCli(agent, operation.id, upgradeCommand)
       operation.sessionId = terminal.sessionId
       if (this.cancelled.has(agent)) await this.deps.daemon.request('kill', { sessionId: terminal.sessionId })
       const status = this.update(agent, { phase: 'running', terminalId: terminal.id })

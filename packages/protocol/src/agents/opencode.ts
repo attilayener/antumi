@@ -12,7 +12,7 @@ export const opencode: AgentDescriptor = {
       readOnly: { label: 'Read only', description: 'Read files without modifying them; asks before running commands' },
       bypass: { label: 'Allow everything', description: 'No approval prompts, whatever your OpenCode rules say' }
     },
-    environment: { role: 'Runs with `opencode acp` in chat. Other Agents can be used without it.', install: 'npm install -g @opencode/cli', signIn: 'Run opencode auth login in a terminal to add a model provider', outdated: { status: 'Requires OpenCode 2', hint: ', version 2 or later' } },
+    environment: { role: 'Runs with `opencode acp` in chat. Other Agents can be used without it.', install: 'npm install -g @opencode/cli', signIn: 'Run opencode auth login in a terminal to add a model provider', outdated: { status: 'Requires OpenCode ?2.0', hint: ', version 2.0 or later' } },
     usageWhere: "Check with your model provider"
   } },
   label: 'OpenCode',

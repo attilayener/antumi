@@ -183,6 +183,26 @@ describe('CLI install identity and release versions', () => {
     expect((await resolveCliTarget('pi', installed, { ...native, canonical: async (file) => file }))?.command).toBeNull()
   })
 
+  it.each(['darwin', 'linux'] as const)('recognizes the OpenCode native installer and exposes its major upgrade command on %s', async (platform) => {
+    const selected = '/home/.opencode/bin/opencode'
+    const installed: Environment = { ...environment, checks: [{ tool: 'opencode', status: 'ok', version: '1.19.6', path: selected, signedIn: null }] }
+    const native = host({
+      platform,
+      canonical: async (file) => file,
+      run: async ({ command, args }) => {
+        if (command !== selected) throw new Error('missing')
+        if (args[0] === '--version') return 'opencode 1.19.6'
+        return 'Commands:\n  upgrade  Upgrade opencode to the latest version'
+      }
+    })
+    expect(await resolveCliTarget('opencode', installed, native)).toMatchObject({
+      channel: 'native', version: '1.19.6',
+      command: { command: selected, args: ['upgrade'] },
+      majorCommand: { command: selected, args: ['upgrade', '--major'] },
+      latestUrl: 'https://registry.npmjs.org/@opencode/cli/latest'
+    })
+  })
+
   it.each(['darwin', 'linux'] as const)('recognizes a linked Codex standalone installation on %s', async (platform) => {
     const selected = '/home/.local/bin/codex'
     const standalone: Environment = { ...environment, checks: [{ tool: 'codex', status: 'ok', version: '0.160.1', path: selected, signedIn: true }] }

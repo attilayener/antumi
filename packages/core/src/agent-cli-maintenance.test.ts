@@ -57,7 +57,7 @@ function setup() {
     const restarted = new AgentCliMaintenance(file, deps)
     cleanups.push(() => restarted.close())
     return restarted
-  }, version: (version: string | null) => { target = { ...target, version } }, checked: (checkedVersion: string, rollback?: CliTarget['rollback']) => { target = { ...target, checkedVersion, rollback } }, identity: () => { target = { ...target, identity: 'replacement' } }, time: (time: number) => { now = time }, oldDaemon: () => { supported = false } }
+  }, version: (version: string | null) => { target = { ...target, version } }, checked: (checkedVersion: string, rollback?: CliTarget['rollback']) => { target = { ...target, checkedVersion, rollback } }, identity: () => { target = { ...target, identity: 'replacement' } }, time: (time: number) => { now = time }, oldDaemon: () => { supported = false }, target: (next: Partial<CliTarget>) => { target = { ...target, ...next } } }
 }
 
 describe('CLI maintenance lifecycle', () => {
@@ -117,6 +117,29 @@ describe('CLI maintenance lifecycle', () => {
     })
   })
 
+
+  it('uses major upgrade command when crossing a major version boundary', async () => {
+    const { service, deps, target, sessions } = setup()
+    target({ version: '1.19.6', command: { command: '/bin/opencode', args: ['upgrade'] }, majorCommand: { command: '/bin/opencode', args: ['upgrade', '--major'] }, channel: 'native', latestUrl: 'https://registry.npmjs.org/@opencode/cli/latest' })
+    deps.latest.mockResolvedValue('2.4.4')
+    expect((await service.list('codex', true))[0]).toMatchObject({ availability: 'available', upgradeCommand: '/bin/opencode upgrade --major' })
+    const started = await service.upgrade('codex')
+    expect(started.terminal).not.toBeNull()
+    expect(deps.terminals.upgradeCli).toHaveBeenCalledWith('codex', expect.any(String), { command: '/bin/opencode', args: ['upgrade', '--major'] })
+    sessions[0]!.exited = true; sessions[0]!.exitCode = 0
+    target({ version: '2.4.4' })
+    await service.reconcile()
+    expect((await service.list('codex'))[0]).toMatchObject({ phase: 'succeeded', currentVersion: '2.4.4' })
+  })
+
+  it('keeps the normal upgrade command for same-major updates when majorCommand exists', async () => {
+    const { service, deps, target } = setup()
+    target({ version: '2.3.0', command: { command: '/bin/opencode', args: ['upgrade'] }, majorCommand: { command: '/bin/opencode', args: ['upgrade', '--major'] }, channel: 'native', latestUrl: 'https://registry.npmjs.org/@opencode/cli/latest' })
+    deps.latest.mockResolvedValue('2.4.4')
+    expect((await service.list('codex', true))[0]).toMatchObject({ availability: 'available', upgradeCommand: '/bin/opencode upgrade' })
+    await service.upgrade('codex')
+    expect(deps.terminals.upgradeCli).toHaveBeenCalledWith('codex', expect.any(String), { command: '/bin/opencode', args: ['upgrade'] })
+  })
   it('never reports an unavailable release feed as current', async () => {
     const { service, deps, time } = setup()
     deps.latest.mockRejectedValue(new Error('offline'))

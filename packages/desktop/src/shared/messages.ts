@@ -10191,14 +10191,6 @@ export const MESSAGES = {
     "zh": "显示更早的 {hidden} 个",
     "en": "Show {hidden} earlier"
   },
-  "TaskBoard.dragToMove": {
-    "zh": "拖到其他列可改变状态",
-    "en": "Drag to another column to change status"
-  },
-  "TaskBoard.dropToDone": {
-    "zh": "松开以标记完成",
-    "en": "Drop to mark done"
-  },
   "TaskBoard.planSaved": {
     "zh": "计划已保存",
     "en": "Plan saved"
